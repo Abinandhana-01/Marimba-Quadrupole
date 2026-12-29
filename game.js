@@ -813,7 +813,7 @@
             ion.lastPhaseVersion = state.phaseVersion;
             ion.lastPoleVersion = state.poleVersion;
             state.stability = Math.min(100, state.stability + 1.5);
-            spawnFxBurst(g.x, g.y, "#34d399", 14);
+            spawnFxBurst(g.x, g.y, lvl.colors.primary, 16);
             playFeedback("success");
           } else {
             ion.rejected = true;
@@ -851,7 +851,7 @@
         } else {
           state.deliveries += 1;
           state.score += 100 * (ion.type + 1);
-          spawnFxBurst(ion.x, ion.y, "#34d399", 14);
+          spawnFxBurst(ion.x, ion.y, lvl.colors.primary, 20);
           playFeedback("success");
         }
         state.ions.splice(i, 1);
@@ -859,10 +859,12 @@
     }
     state.activeIons = state.ions.length;
 
-    // Update FX particles
+    // Update FX light particles with smooth damping
     for (let i = state.fxParticles.length - 1; i >= 0; i--) {
       const p = state.fxParticles[i];
       p.life -= dt;
+      p.vx *= Math.pow(0.2, dt);
+      p.vy *= Math.pow(0.2, dt);
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.life <= 0) state.fxParticles.splice(i, 1);
@@ -971,12 +973,19 @@
       ctx.fill();
     }
 
-    // FX burst particles
+    // FX light burst particles with soft glow
     for (const p of state.fxParticles) {
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      const a = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = a * 0.45;
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 6 * a + 1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2 * a + 0.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
