@@ -180,6 +180,18 @@ button:active {
   transform: translateY(1px);
 }
 
+button:focus-visible,
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--cyan-bright);
+  outline-offset: 2px;
+}
+
+.nav-btn[aria-pressed="false"]#soundBtn {
+  color: var(--muted);
+  border-style: dashed;
+  opacity: 0.78;
+}
+
 /* Main Container */
 .container {
   max-width: 1260px;
@@ -551,7 +563,12 @@ input[type="range"] {
 /* Mission Panel */
 .mission-title {
   font-size: 0.9rem;
-  color: var(--text);
+  color: var(--text-strong);
+  background: var(--panel-bg-elev);
+  border-left: 3px solid var(--cyan);
+  border-radius: 6px;
+  padding: 8px 10px;
+  line-height: 1.4;
 }
 
 .mission-list {
@@ -686,12 +703,13 @@ input[type="range"] {
 }
 
 .modal-body {
-  padding: 18px 20px;
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  font-size: 0.9rem;
-  color: var(--muted);
+  gap: 12px;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--text);
 }
 
 .modal-body strong {
