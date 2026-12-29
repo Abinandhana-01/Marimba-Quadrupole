@@ -171,8 +171,17 @@
 
           <div class="slider-group">
             <div class="row-between">
-              <label for="polarityBtn">Phase (A / B)</label>
-              <button id="polarityBtn" class="toggle-btn" type="button" aria-pressed="false">Phase A</button>
+              <label>Phase (Space)</label>
+            </div>
+            <div class="pole-grid" id="phaseGrid">
+              <button id="phaseABtn" class="pole-btn active" type="button" data-phase="A" aria-pressed="true">
+                <span class="pole-id">A</span>
+                <span class="pole-label">Phase A</span>
+              </button>
+              <button id="phaseBBtn" class="pole-btn" type="button" data-phase="B" aria-pressed="false">
+                <span class="pole-id">B</span>
+                <span class="pole-label">Phase B</span>
+              </button>
             </div>
           </div>
         </section>

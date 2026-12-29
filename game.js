@@ -317,6 +317,8 @@
 
   const poleGrid = document.getElementById("poleGrid");
   const polarityBtn = document.getElementById("polarityBtn");
+  const phaseABtn = document.getElementById("phaseABtn");
+  const phaseBBtn = document.getElementById("phaseBBtn");
 
   const missionTitle = document.getElementById("missionTitle");
   const missionBadge = document.getElementById("missionBadge");
@@ -514,9 +516,21 @@
     genFreqVal.textContent = `${state.freq} Hz`;
     genRateVal.textContent = `${state.rate.toFixed(1)}×`;
 
-    polarityBtn.setAttribute("aria-pressed", String(state.phase === "B"));
-    polarityBtn.classList.toggle("active", state.phase === "B");
-    polarityBtn.textContent = `Phase ${state.phase}`;
+    if (polarityBtn) {
+      polarityBtn.setAttribute("aria-pressed", String(state.phase === "B"));
+      polarityBtn.classList.toggle("active", state.phase === "B");
+      polarityBtn.textContent = `Phase ${state.phase}`;
+    }
+    if (phaseABtn) {
+      const isA = state.phase === "A";
+      phaseABtn.classList.toggle("active", isA);
+      phaseABtn.setAttribute("aria-pressed", String(isA));
+    }
+    if (phaseBBtn) {
+      const isB = state.phase === "B";
+      phaseBBtn.classList.toggle("active", isB);
+      phaseBBtn.setAttribute("aria-pressed", String(isB));
+    }
 
     const scoreSub = document.getElementById("metricScoreSub");
     metricScore.textContent = `${state.deliveries}/${lvl.deliveries}`;
@@ -1307,18 +1321,23 @@
     }
   }
 
-  function togglePhase() {
+  function setPhase(targetPhase) {
     if (!isGameplayActive()) return;
-    state.phase = state.phase === "A" ? "B" : "A";
+    if (state.phase === targetPhase) return;
+    state.phase = targetPhase;
     state.phaseVersion += 1;
     state.phasePoleVersion += 1;
     state.phaseFlashTimer = 0.45;
-    playFeedback(state.phase === "A" ? "phaseA" : "phaseB");
+    playFeedback(targetPhase === "A" ? "phaseA" : "phaseB");
     if (missionTitle) {
       missionTitle.textContent = `Phase switched to PHASE ${state.phase}.`;
     }
     updateUI();
     render();
+  }
+
+  function togglePhase() {
+    setPhase(state.phase === "A" ? "B" : "A");
   }
 
   function setPoleMode(poleNumber) {
@@ -1602,10 +1621,14 @@
     if (pNum) setPoleMode(pNum);
   });
 
-  polarityBtn.addEventListener("click", () => {
-    if (!isGameplayActive()) return;
-    togglePhase();
-  });
+  if (polarityBtn) {
+    polarityBtn.addEventListener("click", () => {
+      if (!isGameplayActive()) return;
+      togglePhase();
+    });
+  }
+  if (phaseABtn) phaseABtn.addEventListener("click", () => setPhase("A"));
+  if (phaseBBtn) phaseBBtn.addEventListener("click", () => setPhase("B"));
 
   howToBtn.addEventListener("click", openModal);
   openModalBtn.addEventListener("click", openModal);
