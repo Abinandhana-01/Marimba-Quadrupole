@@ -574,25 +574,35 @@
     infoModal.hidden = true;
   }
 
+  const ION_RADII = [8, 9, 11, 11];
+
+  function cfg() {
+    return getCurrentLevel();
+  }
+
   function spawnIon() {
-    const lvl = getCurrentLevel();
+    const lvl = cfg();
     if (!state.generatorOn) return;
+    // Respect available undelivered ion slots and generation energy cost
+    if (state.deliveries + state.activeIons >= lvl.deliveries) return;
     if (state.energy < lvl.cost) return;
 
     const samples = getRouteSamples(lvl.id);
     if (samples.length < 2) return;
 
     const start = samples[0];
-    const typeIndex = (state.spawned % lvl.types) + 1;
+    state.spawned += 1;
+    const type = (state.spawned - 1 + state.level) % lvl.types;
+    const radius = ION_RADII[type] ?? 8;
     const ion = {
-      id: ++state.spawned,
+      id: state.spawned,
       x: start.x,
       y: start.y,
       segment: 0,
       progress: 0,
       gates: Array.from({ length: lvl.gates }, () => false),
-      type: typeIndex,
-      radius: 10,
+      type,
+      radius,
       trail: [{ x: start.x, y: start.y }],
       phase: state.phase,
       pole: state.polesMode,
@@ -641,7 +651,7 @@
       if (ion.progress >= 1) {
         if (!ion.rejected) {
           state.deliveries += 1;
-          state.score += 100 * ion.type;
+          state.score += 100 * (ion.type + 1);
         }
         state.ions.splice(i, 1);
       }
