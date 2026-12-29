@@ -311,6 +311,7 @@
 
   const levelSelector = document.getElementById("levelSelector");
   const genToggle = document.getElementById("genToggle");
+  const generateBtn = document.getElementById("generateBtn");
   const genDot = document.getElementById("genDot");
   const genFreq = document.getElementById("genFreq");
   const genFreqVal = document.getElementById("genFreqVal");
@@ -573,9 +574,122 @@
     infoModal.hidden = true;
   }
 
+  function spawnIon() {
+    const lvl = getCurrentLevel();
+    if (!state.generatorOn) return;
+    if (state.energy < lvl.cost) return;
+
+    const samples = getRouteSamples(lvl.id);
+    if (samples.length < 2) return;
+
+    const start = samples[0];
+    const typeIndex = (state.spawned % lvl.types) + 1;
+    const ion = {
+      id: ++state.spawned,
+      x: start.x,
+      y: start.y,
+      segment: 0,
+      progress: 0,
+      gates: Array.from({ length: lvl.gates }, () => false),
+      type: typeIndex,
+      radius: 10,
+      trail: [{ x: start.x, y: start.y }],
+      phase: state.phase,
+      pole: state.polesMode,
+      speedMultiplier: 1.0,
+      slowTimer: 0,
+      rejected: false,
+    };
+
+    state.energy = Math.max(0, state.energy - lvl.cost);
+    state.ions.push(ion);
+    state.activeIons = state.ions.length;
+
+    if (!state.running) {
+      state.running = true;
+      state.paused = false;
+      state.status = "playing";
+      state.lastTime = performance.now();
+    }
+
+    updateUI();
+  }
+
+  function updateIons(dt) {
+    const lvl = getCurrentLevel();
+    const samples = getRouteSamples(lvl.id);
+    if (samples.length < 2) return;
+
+    const maxSeg = samples.length - 1;
+    for (let i = state.ions.length - 1; i >= 0; i--) {
+      const ion = state.ions[i];
+      if (ion.slowTimer > 0) {
+        ion.slowTimer = Math.max(0, ion.slowTimer - dt);
+      }
+
+      const slowFactor = ion.slowTimer > 0 ? 0.55 : 1.0;
+      const effectiveSpeed = (lvl.speed * ion.speedMultiplier * slowFactor) / 900;
+      ion.progress += effectiveSpeed * dt;
+      ion.segment = Math.min(maxSeg - 1, Math.floor(ion.progress * maxSeg));
+
+      const pos = getPointAtProgress(samples, ion.progress);
+      ion.x = pos.x;
+      ion.y = pos.y;
+      ion.trail.push({ x: pos.x, y: pos.y });
+      if (ion.trail.length > 18) ion.trail.shift();
+
+      if (ion.progress >= 1) {
+        if (!ion.rejected) {
+          state.deliveries += 1;
+          state.score += 100 * ion.type;
+        }
+        state.ions.splice(i, 1);
+      }
+    }
+    state.activeIons = state.ions.length;
+  }
+
+  function drawIons(lvl) {
+    for (const ion of state.ions) {
+      // Trail
+      if (ion.trail.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
+        for (let i = 1; i < ion.trail.length; i++) {
+          ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+        }
+        ctx.strokeStyle = (ion.rejected ? "#f87171" : lvl.colors.primary) + "88";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+
+      // Ion core & glow
+      const glow = ctx.createRadialGradient(ion.x, ion.y, 1, ion.x, ion.y, ion.radius * 2);
+      glow.addColorStop(0, "#ffffff");
+      glow.addColorStop(0.4, ion.rejected ? "#ef4444" : lvl.colors.primary);
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(ion.x, ion.y, ion.radius * 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(ion.x, ion.y, ion.radius * 0.65, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+    }
+  }
+
   function update(dt) {
     const lvl = getCurrentLevel();
     state.elapsed += dt;
+    state.time += dt;
+
+    // Regenerate energy
+    state.energy = Math.min(lvl.energy, state.energy + lvl.regen * dt * 2);
+
+    updateIons(dt);
 
     const activeCount = Object.values(state.poles).filter(Boolean).length;
     const nodeFactor = activeCount / 4;
@@ -653,7 +767,9 @@
 
     ctx.clearRect(0, 0, width, height);
     drawBackground(width, height, elapsed);
-    drawRoute(getCurrentLevel(), elapsed);
+    const activeLevel = getCurrentLevel();
+    drawRoute(activeLevel, elapsed);
+    drawIons(activeLevel);
 
     // Subtle concentric rings
     ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
@@ -773,6 +889,13 @@
     render();
   });
 
+  if (generateBtn) {
+    generateBtn.addEventListener("click", () => {
+      ensureAudioContext();
+      spawnIon();
+    });
+  }
+
   genFreq.addEventListener("input", () => {
     state.freq = Number(genFreq.value);
     updateUI();
@@ -815,6 +938,10 @@
         state.lastTime = performance.now();
         updateUI();
       }
+    } else if (e.key.toLowerCase() === "g" && e.target.tagName !== "INPUT") {
+      e.preventDefault();
+      ensureAudioContext();
+      spawnIon();
     } else if (e.key.toLowerCase() === "m") {
       state.soundOn = !state.soundOn;
       updateUI();
