@@ -347,11 +347,14 @@
     dampeners: [],
     phase: "A",
     polesMode: "P1",
+    phaseVersion: 0,
+    poleVersion: 0,
     phasePoleVersion: 0,
     poles: { N: true, S: true, E: true, W: true },
     crystal: { active: false, x: 480, y: 300, vx: 0, vy: 0 },
     trim: 0,
     sound: true,
+    fxParticles: [],
 
     // Runtime & UI helpers
     running: false,
@@ -389,7 +392,10 @@
     state.dampeners = [];
     state.phase = "A";
     state.polesMode = "P1";
+    state.phaseVersion = 0;
+    state.poleVersion = 0;
     state.phasePoleVersion = 0;
+    state.fxParticles = [];
     state.poles = { N: true, S: true, E: true, W: true };
     state.crystal = {
       active: Boolean(lvl.crystal),
@@ -632,6 +638,8 @@
       trail: [{ x: start.x, y: start.y }],
       phase: state.phase,
       pole: state.polesMode,
+      lastPhaseVersion: state.phaseVersion,
+      lastPoleVersion: state.poleVersion,
       speedMultiplier: 1.0,
       slowTimer: 0,
       rejected: false,
@@ -707,9 +715,45 @@
       ion.trail.push({ x: ion.x, y: ion.y });
       if (ion.trail.length > 18) ion.trail.shift();
 
-      // Update gate flash timers and check next gate highlight
+      // Update gate flash timers and evaluate gate when reached
       for (const g of ion.gates) {
         if (g.flashTimer > 0) g.flashTimer = Math.max(0, g.flashTimer - dt);
+        if (!g.completed && ion.segment >= g.routeIndex) {
+          const reqPole = `P${g.pole}`;
+          const phaseOk = state.phase === g.phase;
+          const poleOk = state.polesMode === reqPole;
+          const phaseChanged = state.phaseVersion > ion.lastPhaseVersion;
+          const poleChanged = state.poleVersion > ion.lastPoleVersion;
+
+          const errors = [];
+          if (!phaseOk) errors.push(`wrong phase (${state.phase}, need ${g.phase})`);
+          else if (!phaseChanged) errors.push("phase not changed");
+          if (!poleOk) errors.push(`wrong pole (${state.polesMode}, need ${reqPole})`);
+          else if (!poleChanged) errors.push("pole not changed");
+
+          if (errors.length === 0) {
+            g.completed = true;
+            g.flashTimer = 0.45;
+            ion.lastPhaseVersion = state.phaseVersion;
+            ion.lastPoleVersion = state.poleVersion;
+            state.stability = Math.min(100, state.stability + 1.5);
+            spawnFxBurst(g.x, g.y, "#34d399", 14);
+            playFeedback("success");
+          } else {
+            ion.rejected = true;
+            const penalty = errors.length * lvl.cost;
+            state.energy = Math.max(0, state.energy - penalty);
+            console.warn(`Ion #${ion.id} rejected at gate ${g.index + 1}: ${errors.join("; ")} (-${penalty} energy)`);
+            spawnFxBurst(g.x, g.y, "#f87171", 16);
+            playFeedback("fail");
+            break;
+          }
+        }
+      }
+
+      if (ion.rejected) {
+        state.ions.splice(i, 1);
+        continue;
       }
 
       if (ion.progress >= 1) {
@@ -719,6 +763,15 @@
       }
     }
     state.activeIons = state.ions.length;
+
+    // Update FX particles
+    for (let i = state.fxParticles.length - 1; i >= 0; i--) {
+      const p = state.fxParticles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.life <= 0) state.fxParticles.splice(i, 1);
+    }
   }
 
   function drawGates(lvl) {
@@ -802,6 +855,16 @@
       ctx.fillStyle = "#ffffff";
       ctx.fill();
     }
+
+    // FX burst particles
+    for (const p of state.fxParticles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
   function update(dt) {
@@ -886,9 +949,55 @@
     return state.running && !state.paused;
   }
 
+  function playFeedback(kind) {
+    if (!state.soundOn) return;
+    ensureAudioContext();
+    const ac = state.audioCtx;
+    if (!ac) return;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    const now = ac.currentTime;
+    if (kind === "success") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(170, now);
+      osc.frequency.linearRampToValueAtTime(110, now + 0.18);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
+  }
+
+  function spawnFxBurst(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count;
+      const spd = 45 + ((i * 19) % 70);
+      state.fxParticles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.45,
+        maxLife: 0.45,
+        color,
+      });
+    }
+  }
+
   function togglePhase() {
     if (!isGameplayActive()) return;
     state.phase = state.phase === "A" ? "B" : "A";
+    state.phaseVersion += 1;
     state.phasePoleVersion += 1;
     updateUI();
     render();
@@ -899,6 +1008,7 @@
     const mode = `P${poleNumber}`;
     if (state.polesMode === mode) return;
     state.polesMode = mode;
+    state.poleVersion += 1;
     state.phasePoleVersion += 1;
     const map = { 1: "N", 2: "S", 3: "E", 4: "W" };
     const buttons = poleGrid.querySelectorAll(".pole-btn");
