@@ -520,10 +520,10 @@
     setCheck("freq", freqClose);
     setCheck("hold", holdDone);
 
-    const progress = Math.min(100, Math.round((state.holdTime / 10) * 100));
-    missionFill.style.width = `${progress}%`;
-    missionBar.setAttribute("aria-valuenow", String(progress));
-    missionBadge.textContent = holdDone ? "Complete" : "In Progress";
+    const energyPct = Math.max(0, Math.min(100, Math.round((state.energy / lvl.energy) * 100)));
+    missionFill.style.width = `${energyPct}%`;
+    missionBar.setAttribute("aria-valuenow", String(energyPct));
+    missionBadge.textContent = `${Math.round(state.energy)} / ${lvl.energy} E`;
   }
 
   function setCheck(key, done) {
@@ -872,8 +872,8 @@
     state.elapsed += dt;
     state.time += dt;
 
-    // Regenerate energy
-    state.energy = Math.min(lvl.energy, state.energy + lvl.regen * dt * 2);
+    // Regenerate energy exactly at cfg().regen * dt, capped at starting energy, never negative
+    state.energy = Math.min(lvl.energy, Math.max(0, state.energy + cfg().regen * dt));
 
     updateIons(dt);
 
