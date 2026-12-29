@@ -2,11 +2,96 @@
   "use strict";
 
   const LEVELS = [
-    { id: 1, name: "Harmonic Warmup", targetFreq: 220, mission: "Align all 4 nodes near 220 Hz to reach 80% resonance." },
-    { id: 2, name: "Dual Pole Lock", targetFreq: 294, mission: "Balance North/South poles near 294 Hz." },
-    { id: 3, name: "Crossfade Drift", targetFreq: 330, mission: "Stabilize East/West phones at 330 Hz." },
-    { id: 4, name: "Overdrive Pulse", targetFreq: 440, mission: "Hold quadrupole lock at 440 Hz." },
-    { id: 5, name: "Master Quadrupole", targetFreq: 523, mission: "Sustain full harmonic lock near 523 Hz." },
+    {
+      id: 1,
+      name: "THE FIRST RESONANCE",
+      speed: 150,
+      energy: 100,
+      cost: 12,
+      regen: 2.2,
+      gates: 2,
+      dampeners: 0,
+      types: 1,
+      deliveries: 4,
+      crystal: false,
+      difficulty: "LIGHT HARD",
+      description: "Focused ion steering, fast ions and winding paths; perfect crystal final calibration",
+      colors: { primary: "#45e7ff", secondary: "#7b8cff", bg: "#061522" },
+      targetFreq: 220,
+      mission: "Complete 4 successful deliveries (L1 · LIGHT HARD).",
+    },
+    {
+      id: 2,
+      name: "THE OFF BEAT CURRENT",
+      speed: 124,
+      energy: 100,
+      cost: 15,
+      regen: 1.7,
+      gates: 3,
+      dampeners: 2,
+      types: 1,
+      deliveries: 4,
+      crystal: false,
+      difficulty: "MODERATE HARD",
+      description: "Focused ion steering, fast ions and winding paths; perfect crystal final calibration",
+      colors: { primary: "#d36cff", secondary: "#ff62bd", bg: "#160d25" },
+      targetFreq: 294,
+      mission: "Complete 4 successful deliveries (L2 · MODERATE HARD).",
+    },
+    {
+      id: 3,
+      name: "THE HARMONIC MAZE",
+      speed: 125,
+      energy: 96,
+      cost: 17,
+      regen: 1.45,
+      gates: 4,
+      dampeners: 4,
+      types: 3,
+      deliveries: 4,
+      crystal: false,
+      difficulty: "HARD",
+      description: "Focused ion steering, fast ions and winding paths; perfect crystal final calibration",
+      colors: { primary: "#55f0b0", secondary: "#29c9c0", bg: "#071d1b" },
+      targetFreq: 330,
+      mission: "Complete 4 successful deliveries (L3 · HARD).",
+    },
+    {
+      id: 4,
+      name: "CRYSTAL CALIBRATION",
+      speed: 138,
+      energy: 94,
+      cost: 18,
+      regen: 1.25,
+      gates: 4,
+      dampeners: 4,
+      types: 3,
+      deliveries: 4,
+      crystal: true,
+      difficulty: "VERY HARD",
+      description: "Focused ion steering, fast ions and winding paths; perfect crystal final calibration",
+      colors: { primary: "#ffc65c", secondary: "#ff8a42", bg: "#211702" },
+      targetFreq: 440,
+      mission: "Complete 4 successful deliveries with active crystal (L4 · VERY HARD).",
+    },
+    {
+      id: 5,
+      name: "THE FINAL QUADRUPOLE",
+      speed: 150,
+      energy: 92,
+      cost: 20,
+      regen: 1.05,
+      gates: 5,
+      dampeners: 5,
+      types: 4,
+      deliveries: 4,
+      crystal: true,
+      difficulty: "ADVANCED",
+      description: "Focused ion steering, fast ions and winding paths; perfect crystal final calibration",
+      colors: { primary: "#ff5878", secondary: "#b47bff", bg: "#200b12" },
+      targetFreq: 523,
+      mission: "Complete 4 successful deliveries with active crystal (L5 · ADVANCED).",
+    },
   ];
 
   // DOM References
@@ -63,15 +148,41 @@
     elapsed: 0,
     holdTime: 0,
     lastTime: 0,
-    width: 800,
-    height: 440,
+    width: 960,
+    height: 600,
     generatorOn: true,
     freq: 220,
     rate: 1.0,
     dipoleMode: false,
     poles: { N: true, S: true, E: true, W: true },
+    particles: [],
     audioCtx: null,
   };
+
+  function initParticles(count = 48) {
+    state.particles = Array.from({ length: count }, () => ({
+      x: Math.random() * state.width,
+      y: Math.random() * state.height,
+      r: 1 + Math.random() * 2.2,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -8 - Math.random() * 16,
+      alpha: 0.2 + Math.random() * 0.45,
+      phase: Math.random() * Math.PI * 2,
+    }));
+  }
+
+  function updateParticles(dt) {
+    for (const p of state.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.y < -10) {
+        p.y = state.height + 10;
+        p.x = Math.random() * state.width;
+      }
+      if (p.x < -10) p.x = state.width + 10;
+      if (p.x > state.width + 10) p.x = -10;
+    }
+  }
 
   function getCurrentLevel() {
     return LEVELS.find((l) => l.id === state.level) || LEVELS[0];
@@ -97,10 +208,9 @@
   }
 
   function resizeCanvas() {
-    const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    state.width = Math.max(1, Math.floor(rect.width));
-    state.height = Math.max(1, Math.floor(rect.height));
+    state.width = 960;
+    state.height = 600;
     canvas.width = Math.floor(state.width * dpr);
     canvas.height = Math.floor(state.height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -213,6 +323,55 @@
     }
   }
 
+  function drawBackground(w, h, elapsed) {
+    const lvl = getCurrentLevel();
+    // Level-themed deep scientific gradient
+    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.65);
+    bgGrad.addColorStop(0, lvl.colors.bg);
+    bgGrad.addColorStop(0.65, "#091529");
+    bgGrad.addColorStop(1, "#050b16");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle minor & major lab grid
+    const minor = 30;
+    const major = 120;
+    ctx.lineWidth = 1;
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.055)";
+    ctx.beginPath();
+    for (let x = minor; x < w; x += minor) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+    }
+    for (let y = minor; y < h; y += minor) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+    ctx.beginPath();
+    for (let x = major; x < w; x += major) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+    }
+    for (let y = major; y < h; y += major) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    ctx.stroke();
+
+    // Floating background particles
+    for (const p of state.particles) {
+      const twinkle = 0.7 + 0.3 * Math.sin(elapsed * 2.2 + p.phase);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(103, 232, 249, ${p.alpha * twinkle})`;
+      ctx.fill();
+    }
+  }
+
   function render() {
     const { width, height, elapsed, generatorOn, rate, poles, resonance } = state;
     const cx = width / 2;
@@ -220,8 +379,7 @@
     const maxR = Math.min(width, height) * 0.36;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#060d1a";
-    ctx.fillRect(0, 0, width, height);
+    drawBackground(width, height, elapsed);
 
     // Subtle concentric rings
     ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
@@ -281,16 +439,23 @@
     });
   }
 
+  let animTime = 0;
+
   function loop(now) {
+    const dt = Math.min((now - (state.lastTime || now)) / 1000, 0.05);
+    state.lastTime = now;
+    animTime += dt;
+
+    updateParticles(dt);
+
     if (state.running && !state.paused) {
-      const dt = Math.min((now - state.lastTime) / 1000, 0.1);
-      state.lastTime = now;
       update(dt);
       updateUI();
-      render();
     } else {
-      state.lastTime = now;
+      state.elapsed = animTime;
     }
+
+    render();
     requestAnimationFrame(loop);
   }
 
@@ -392,6 +557,7 @@
 
   window.addEventListener("resize", resizeCanvas);
 
+  initParticles(52);
   updateUI();
   resizeCanvas();
   requestAnimationFrame(loop);
