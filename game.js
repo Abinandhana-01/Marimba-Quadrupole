@@ -987,6 +987,32 @@
     state.elapsed += dt;
     state.time += dt;
 
+    // Crystal balance beam (active only in L4-L5)
+    if (lvl.crystal) {
+      const refType = state.ions[0] ? state.ions[0].type : 0;
+      const rawTilt = Math.sin(state.elapsed * 1.3 + refType) * 0.45 + state.trim;
+      const tilt = Math.max(-1, Math.min(1, rawTilt));
+      state.crystal.active = true;
+      state.crystal.tilt = tilt;
+
+      if (Math.abs(tilt) > 0.85) {
+        state.stability = Math.max(0, state.stability - 8 * dt);
+        if (state.stability <= 0) {
+          state.running = false;
+          state.paused = false;
+          state.status = "failed";
+          state.ions = [];
+          state.activeIons = 0;
+          updateUI();
+          showCalibrationFailedModal();
+          return;
+        }
+      }
+    } else {
+      state.crystal.active = false;
+      state.crystal.tilt = 0;
+    }
+
     // Regenerate energy exactly at cfg().regen * dt, capped at starting energy, never negative
     state.energy = Math.min(lvl.energy, Math.max(0, state.energy + cfg().regen * dt));
 
@@ -1136,6 +1162,78 @@
     render();
   }
 
+  function drawCrystalBeam(lvl) {
+    const cx = 520;
+    const cy = 500;
+    ctx.save();
+
+    if (!lvl.crystal) {
+      ctx.fillStyle = "rgba(6, 14, 30, 0.72)";
+      ctx.strokeStyle = "rgba(143, 166, 196, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 110, cy - 20, 220, 40, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#8fa6c4";
+      ctx.font = "700 12px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("CRYSTAL: INACTIVE", cx, cy);
+      ctx.restore();
+      return;
+    }
+
+    const tilt = state.crystal.tilt || 0;
+    const absTilt = Math.abs(tilt);
+    const pct = Math.round(absTilt * 100);
+    const dir = absTilt < 0.12 ? "CENTERED" : tilt < 0 ? "LEFT" : "RIGHT";
+    const danger = absTilt > 0.85;
+    const color = danger ? "#f87171" : lvl.colors.primary;
+
+    // Fulcrum
+    ctx.fillStyle = "#162640";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - 14, cy + 20);
+    ctx.lineTo(cx + 14, cy + 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tilted beam & crystal
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt * 0.42);
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-110, 0);
+    ctx.lineTo(110, 0);
+    ctx.stroke();
+
+    // Centered diamond crystal
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(11, 0);
+    ctx.lineTo(0, 14);
+    ctx.lineTo(-11, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Label readout
+    ctx.fillStyle = color;
+    ctx.font = "700 13px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`CRYSTAL: ${dir} (${pct}%)`, cx, cy + 36);
+    ctx.restore();
+  }
+
   function drawCanvasReadout(lvl) {
     ctx.save();
     ctx.fillStyle = "rgba(6, 14, 30, 0.82)";
@@ -1167,6 +1265,7 @@
     drawDampeners();
     drawGates(activeLevel);
     drawIons(activeLevel);
+    drawCrystalBeam(activeLevel);
     drawCanvasReadout(activeLevel);
 
     // Subtle concentric rings
@@ -1333,6 +1432,14 @@
     } else if (["1", "2", "3", "4"].includes(e.key) && e.target.tagName !== "INPUT") {
       e.preventDefault();
       setPoleMode(Number(e.key));
+    } else if ((e.key.toLowerCase() === "a" || e.key === "ArrowLeft") && e.target.tagName !== "INPUT") {
+      if (isGameplayActive() && cfg().crystal) {
+        state.trim = Math.max(-0.55, state.trim - 0.08);
+      }
+    } else if ((e.key.toLowerCase() === "d" || e.key === "ArrowRight") && e.target.tagName !== "INPUT") {
+      if (isGameplayActive() && cfg().crystal) {
+        state.trim = Math.min(0.55, state.trim + 0.08);
+      }
     } else if (e.key.toLowerCase() === "g" && e.target.tagName !== "INPUT") {
       e.preventDefault();
       ensureAudioContext();
