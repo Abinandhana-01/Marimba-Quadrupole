@@ -580,6 +580,30 @@
     return getCurrentLevel();
   }
 
+  function buildGatesForIon(samples, lvl) {
+    const available = Math.max(1, samples.length - 2);
+    const gates = [];
+    for (let i = 0; i < lvl.gates; i++) {
+      let routeIndex = Math.round(((i + 1) * (available + 1)) / (lvl.gates + 1));
+      routeIndex = Math.max(1, Math.min(available, routeIndex));
+      const pos = samples[routeIndex];
+      const phaseIdx = (i + lvl.id + 1) % 2;
+      const pole = ((i * 3 + lvl.id) % 4) + 1;
+      gates.push({
+        index: i,
+        x: pos.x,
+        y: pos.y,
+        routeIndex,
+        phase: phaseIdx === 0 ? "A" : "B",
+        phaseIndex: phaseIdx,
+        pole,
+        completed: false,
+        flashTimer: 0,
+      });
+    }
+    return gates;
+  }
+
   function spawnIon() {
     const lvl = cfg();
     if (!state.generatorOn) return;
@@ -600,7 +624,7 @@
       y: start.y,
       segment: 0,
       progress: 0,
-      gates: Array.from({ length: lvl.gates }, () => false),
+      gates: buildGatesForIon(samples, lvl),
       type,
       radius,
       trail: [{ x: start.x, y: start.y }],
@@ -681,6 +705,11 @@
       ion.trail.push({ x: ion.x, y: ion.y });
       if (ion.trail.length > 18) ion.trail.shift();
 
+      // Update gate flash timers and check next gate highlight
+      for (const g of ion.gates) {
+        if (g.flashTimer > 0) g.flashTimer = Math.max(0, g.flashTimer - dt);
+      }
+
       if (ion.progress >= 1) {
         state.deliveries += 1;
         state.score += 100 * (ion.type + 1);
@@ -688,6 +717,53 @@
       }
     }
     state.activeIons = state.ions.length;
+  }
+
+  function drawGates(lvl) {
+    const leadIon = state.ions[0];
+    if (!leadIon || !Array.isArray(leadIon.gates)) return;
+
+    const nextGate = leadIon.gates.find((g) => !g.completed);
+
+    for (const g of leadIon.gates) {
+      const isNext = nextGate && g.index === nextGate.index;
+      ctx.save();
+
+      // Gate ring
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, isNext ? 20 : 15, 0, Math.PI * 2);
+      ctx.fillStyle = g.completed
+        ? "rgba(52, 211, 153, 0.2)"
+        : isNext
+        ? lvl.colors.primary + "2a"
+        : "rgba(6, 14, 30, 0.85)";
+      ctx.fill();
+      ctx.strokeStyle = g.completed
+        ? "#34d399"
+        : g.flashTimer > 0
+        ? "#ffffff"
+        : isNext
+        ? lvl.colors.primary
+        : lvl.colors.secondary + "88";
+      ctx.lineWidth = isNext ? 3 : 2;
+      ctx.stroke();
+
+      // Short requirement inside gate
+      ctx.fillStyle = g.completed ? "#34d399" : "#f8fbff";
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${g.phase}${g.pole}`, g.x, g.y + 0.5);
+
+      // Highlight label above the next gate
+      if (isNext) {
+        ctx.font = "700 13px ui-monospace, monospace";
+        ctx.fillStyle = lvl.colors.primary;
+        ctx.fillText(`NEXT: ${g.phase} · P${g.pole}`, g.x, g.y - 30);
+      }
+
+      ctx.restore();
+    }
   }
 
   function drawIons(lvl) {
@@ -814,6 +890,7 @@
     drawBackground(width, height, elapsed);
     const activeLevel = getCurrentLevel();
     drawRoute(activeLevel, elapsed);
+    drawGates(activeLevel);
     drawIons(activeLevel);
 
     // Subtle concentric rings
