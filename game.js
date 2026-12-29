@@ -877,6 +877,34 @@
         ion.slowTimer = Math.max(0, ion.slowTimer - dt);
       }
 
+      // Hold ion dynamically at its next incomplete gate until both Phase and Pole match
+      const nextGate = ion.gates.find((g) => !g.completed);
+      if (nextGate && ion.segment >= nextGate.routeIndex) {
+        const reqPole = `P${nextGate.pole}`;
+        const bothMatch = state.phase === nextGate.phase && state.polesMode === reqPole;
+        if (!bothMatch) {
+          ion.x = nextGate.x;
+          ion.y = nextGate.y;
+          ion.segment = nextGate.routeIndex;
+          ion.waitingAtGate = true;
+          if (missionTitle) {
+            missionTitle.textContent = `Ion held at Gate ${nextGate.index + 1}: select Phase ${nextGate.phase} & ${reqPole} to proceed.`;
+          }
+          continue;
+        }
+        nextGate.completed = true;
+        nextGate.flashTimer = 0.45;
+        ion.waitingAtGate = false;
+        ion.lastPhaseVersion = state.phaseVersion;
+        ion.lastPoleVersion = state.poleVersion;
+        state.stability = Math.min(100, state.stability + 1.5);
+        spawnFxBurst(nextGate.x, nextGate.y, lvl.colors.primary, 16);
+        playFeedback("success");
+        if (missionTitle) {
+          missionTitle.textContent = `Gate ${nextGate.index + 1} cleared (${nextGate.phase} · ${reqPole})!`;
+        }
+      }
+
       const slowFactor = ion.slowTimer > 0 ? 0.55 : 1.0;
       const pxPerSec = lvl.speed * ion.speedMultiplier * slowFactor;
       const nextDist = ion.progress * totalLen + pxPerSec * dt;
@@ -920,40 +948,9 @@
         }
       }
 
-      // Update gate flash timers and evaluate gate when reached
+      // Update gate flash timers
       for (const g of ion.gates) {
         if (g.flashTimer > 0) g.flashTimer = Math.max(0, g.flashTimer - dt);
-        if (!g.completed && ion.segment >= g.routeIndex) {
-          const reqPole = `P${g.pole}`;
-          const phaseOk = state.phase === g.phase;
-          const poleOk = state.polesMode === reqPole;
-          const phaseChanged = state.phaseVersion > ion.lastPhaseVersion;
-          const poleChanged = state.poleVersion > ion.lastPoleVersion;
-
-          const errors = [];
-          if (!phaseOk) errors.push(`wrong phase (${state.phase}, need ${g.phase})`);
-          else if (!phaseChanged) errors.push("phase not changed");
-          if (!poleOk) errors.push(`wrong pole (${state.polesMode}, need ${reqPole})`);
-          else if (!poleChanged) errors.push("pole not changed");
-
-          if (errors.length === 0) {
-            g.completed = true;
-            g.flashTimer = 0.45;
-            ion.lastPhaseVersion = state.phaseVersion;
-            ion.lastPoleVersion = state.poleVersion;
-            state.stability = Math.min(100, state.stability + 1.5);
-            spawnFxBurst(g.x, g.y, lvl.colors.primary, 16);
-            playFeedback("success");
-          } else {
-            ion.rejected = true;
-            const penalty = errors.length * lvl.cost;
-            state.energy = Math.max(0, state.energy - penalty);
-            console.warn(`Ion #${ion.id} rejected at gate ${g.index + 1}: ${errors.join("; ")} (-${penalty} energy)`);
-            spawnFxBurst(g.x, g.y, "#f87171", 16);
-            playFeedback("fail");
-            break;
-          }
-        }
       }
 
       if (ion.rejected) {
