@@ -1158,6 +1158,9 @@
 
     // Regenerate energy exactly at cfg().regen * dt, capped at starting energy, never negative
     state.energy = Math.min(lvl.energy, Math.max(0, state.energy + cfg().regen * dt));
+    if (state.phaseFlashTimer > 0) {
+      state.phaseFlashTimer = Math.max(0, state.phaseFlashTimer - dt);
+    }
 
     updateIons(dt);
 
@@ -1309,7 +1312,11 @@
     state.phase = state.phase === "A" ? "B" : "A";
     state.phaseVersion += 1;
     state.phasePoleVersion += 1;
+    state.phaseFlashTimer = 0.45;
     playFeedback(state.phase === "A" ? "phaseA" : "phaseB");
+    if (missionTitle) {
+      missionTitle.textContent = `Phase switched to PHASE ${state.phase}.`;
+    }
     updateUI();
     render();
   }
@@ -1406,16 +1413,18 @@
   }
 
   function drawCanvasReadout(lvl) {
+    const flashing = (state.phaseFlashTimer || 0) > 0;
+    const phaseColor = state.phase === "A" ? "#45e7ff" : "#fbbf24";
     ctx.save();
-    ctx.fillStyle = "rgba(6, 14, 30, 0.82)";
-    ctx.strokeStyle = lvl.colors.primary + "66";
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = flashing ? phaseColor + "33" : "rgba(6, 14, 30, 0.82)";
+    ctx.strokeStyle = flashing ? phaseColor : lvl.colors.primary + "66";
+    ctx.lineWidth = flashing ? 2.5 : 1.5;
     ctx.beginPath();
-    ctx.roundRect(16, 16, 250, 38, 8);
+    ctx.roundRect(16, 16, 265, 38, 8);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = lvl.colors.primary;
+    ctx.fillStyle = phaseColor;
     ctx.font = "700 13px ui-monospace, monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
