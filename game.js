@@ -283,18 +283,6 @@
     ctx.font = "700 13px ui-monospace, monospace";
     ctx.fillText("ION COLLECTOR", end.x, end.y - 44);
 
-    // Smoothly traveling ion preview
-    const travelT = (elapsed * (lvl.speed / 1000)) % 1;
-    const ion = getPointAtProgress(samples, travelT);
-    const ionGlow = ctx.createRadialGradient(ion.x, ion.y, 2, ion.x, ion.y, 20);
-    ionGlow.addColorStop(0, "#ffffff");
-    ionGlow.addColorStop(0.35, lvl.colors.primary);
-    ionGlow.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = ionGlow;
-    ctx.beginPath();
-    ctx.arc(ion.x, ion.y, 20, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.restore();
   }
 
