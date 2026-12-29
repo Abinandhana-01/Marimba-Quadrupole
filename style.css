@@ -48,6 +48,8 @@
 html,
 body {
   min-height: 100%;
+  width: 100%;
+  overflow-x: hidden;
   background: var(--bg-gradient);
   background-attachment: fixed;
   color: var(--text);
@@ -295,6 +297,7 @@ button:active {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .canvas-wrap {
@@ -304,11 +307,16 @@ button:active {
   border-radius: var(--radius-lg);
   padding: 10px;
   box-shadow: var(--shadow-card), var(--glow-blue);
+  width: 100%;
+  overflow: hidden;
 }
 
 #game {
   width: 100%;
-  height: clamp(320px, 52vh, 500px);
+  max-width: 960px;
+  aspect-ratio: 960 / 600;
+  height: auto;
+  margin: 0 auto;
   display: block;
   border-radius: calc(var(--radius-lg) - 6px);
   background: #060d1a;
@@ -680,7 +688,7 @@ input[type="range"] {
 }
 
 /* Responsive */
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .workspace {
     grid-template-columns: 1fr;
   }
@@ -692,14 +700,43 @@ input[type="range"] {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
+  .navbar {
+    padding: 10px 14px;
+  }
+  .nav-actions {
+    width: 100%;
+  }
+  .nav-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+    text-align: center;
+  }
   .container {
     padding: 12px;
+    gap: 14px;
+  }
+  .header-status {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .metric-card {
+    padding: 12px;
+  }
+  .metric-value {
+    font-size: 1.3rem;
   }
   .level-selector {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .metrics-grid {
-    grid-template-columns: 1fr 1fr;
+  .level-btn,
+  .pole-btn,
+  .toggle-btn,
+  .primary-btn {
+    min-height: 42px;
   }
 }
