@@ -608,6 +608,41 @@
     render();
   }
 
+  function showStartModal() {
+    const lvl = getCurrentLevel();
+    const titleEl = document.getElementById("modalTitle");
+    const bodyEl = document.getElementById("modalBody");
+    const footerEl = infoModal.querySelector(".modal-footer");
+    if (titleEl) titleEl.textContent = `LEVEL ${lvl.id}: ${lvl.name}`;
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <p>${lvl.description}</p>
+        <ul>
+          <li><code>G</code> Spawn Ion &nbsp;·&nbsp; <code>Space</code> Phase A/B &nbsp;·&nbsp; <code>1–4</code> Pole P1–P4</li>
+          <li><code>A/D</code> or <code>←/→</code> Crystal Trim (L4–L5) &nbsp;·&nbsp; <code>P</code> Pause &nbsp;·&nbsp; <code>R</code> Restart</li>
+        </ul>
+      `;
+    }
+    if (footerEl) {
+      footerEl.innerHTML = `
+        <button id="modalStartBtn" class="primary-btn" type="button">START LEVEL</button>
+      `;
+      const btn = document.getElementById("modalStartBtn");
+      if (btn) {
+        btn.addEventListener("click", () => {
+          ensureAudioContext();
+          closeModal();
+          state.running = true;
+          state.paused = false;
+          state.status = "playing";
+          state.lastTime = performance.now();
+          updateUI();
+        });
+      }
+    }
+    openModal();
+  }
+
   function showCalibrationFailedModal() {
     const titleEl = document.getElementById("modalTitle");
     const bodyEl = document.getElementById("modalBody");
@@ -1362,23 +1397,33 @@
   }
 
   let animTime = 0;
+  let rafId = null;
+
+  function startLoop() {
+    if (rafId !== null) return;
+    state.lastTime = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
 
   function loop(now) {
+    rafId = null;
     const dt = Math.min((now - (state.lastTime || now)) / 1000, 0.05);
     state.lastTime = now;
-    animTime += dt;
 
-    updateParticles(dt);
+    if (!state.paused) {
+      animTime += dt;
+      updateParticles(dt);
 
-    if (state.running && !state.paused) {
-      update(dt);
-      updateUI();
-    } else {
-      state.elapsed = animTime;
+      if (state.running) {
+        update(dt);
+        updateUI();
+      } else {
+        state.elapsed = animTime;
+      }
     }
 
     render();
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
   }
 
   // Event Listeners
@@ -1479,6 +1524,21 @@
       e.preventDefault();
       ensureAudioContext();
       spawnIon();
+    } else if (e.key.toLowerCase() === "p" && e.target.tagName !== "INPUT") {
+      if (state.running) {
+        state.paused = !state.paused;
+        state.status = state.paused ? "paused" : "playing";
+        state.lastTime = performance.now();
+        updateUI();
+      }
+    } else if (e.key.toLowerCase() === "r" && e.target.tagName !== "INPUT") {
+      resetLevel(state.level);
+      state.running = true;
+      state.paused = false;
+      state.status = "playing";
+      state.lastTime = performance.now();
+      updateUI();
+      render();
     } else if (e.key.toLowerCase() === "m") {
       state.soundOn = !state.soundOn;
       updateUI();
@@ -1495,5 +1555,6 @@
   updateLevelSelector();
   updateUI();
   resizeCanvas();
-  requestAnimationFrame(loop);
+  showStartModal();
+  startLoop();
 })();
