@@ -220,11 +220,11 @@
     const maxR = Math.min(width, height) * 0.36;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#120d0a";
+    ctx.fillStyle = "#060d1a";
     ctx.fillRect(0, 0, width, height);
 
     // Subtle concentric rings
-    ctx.strokeStyle = "rgba(217, 138, 60, 0.12)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
     ctx.lineWidth = 1;
     for (let i = 1; i <= 3; i++) {
       ctx.beginPath();
@@ -237,7 +237,7 @@
       const waveR = maxR * (0.45 + 0.12 * Math.sin(elapsed * 4 * rate) + resonance * 0.003);
       ctx.beginPath();
       ctx.arc(cx, cy, waveR, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(234, 157, 80, ${0.25 + resonance / 200})`;
+      ctx.strokeStyle = `rgba(34, 211, 238, ${0.28 + resonance / 200})`;
       ctx.lineWidth = 3;
       ctx.stroke();
     }
@@ -251,7 +251,7 @@
       const h = 58 + (i - 2) * (i - 2) * -8 + (generatorOn ? Math.sin(elapsed * 6 * rate + i) * 6 : 0);
       const x = cx - totalW / 2 + i * (barW + gap);
       const y = cy - h / 2;
-      ctx.fillStyle = i === 2 ? "#d98a3c" : "#8c572b";
+      ctx.fillStyle = i === 2 ? "#22d3ee" : "#1d4ed8";
       ctx.fillRect(x, y, barW, h);
     }
 
@@ -267,13 +267,13 @@
       const active = poles[n.key];
       ctx.beginPath();
       ctx.arc(n.x, n.y, 18, 0, Math.PI * 2);
-      ctx.fillStyle = active ? "#d98a3c" : "#2d221a";
+      ctx.fillStyle = active ? "#22d3ee" : "#13223b";
       ctx.fill();
-      ctx.strokeStyle = active ? "#f5ebe0" : "#5a4332";
+      ctx.strokeStyle = active ? "#e6f1ff" : "#2f4f75";
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.fillStyle = active ? "#16100b" : "#9c8776";
+      ctx.fillStyle = active ? "#04101f" : "#8fa6c4";
       ctx.font = "700 13px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
