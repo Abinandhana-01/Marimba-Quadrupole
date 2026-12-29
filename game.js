@@ -498,12 +498,11 @@
 
   function updateUI() {
     const lvl = getCurrentLevel();
-    levelEyebrow.textContent = `LEVEL ${lvl.id} OF ${LEVELS.length}`;
+    levelEyebrow.textContent = `LEVEL ${lvl.id} OF ${LEVELS.length} · ${lvl.difficulty}`;
     levelHeading.textContent = lvl.name;
-    missionTitle.textContent = lvl.mission;
 
     if (!state.running) {
-      statusBadge.textContent = "Ready";
+      statusBadge.textContent = state.status === "failed" ? "Failed" : "Menu";
       startBtn.textContent = "Start Session";
     } else if (state.paused) {
       statusBadge.textContent = "Paused";
@@ -531,16 +530,25 @@
     polarityBtn.classList.toggle("active", state.phase === "B");
     polarityBtn.textContent = `Phase ${state.phase}`;
 
+    const scoreSub = document.getElementById("metricScoreSub");
     metricScore.textContent = `${state.deliveries}/${lvl.deliveries}`;
-    metricResonance.textContent = `${Math.round(state.resonance)}%`;
+    if (scoreSub) scoreSub.textContent = `cost: ${lvl.cost} E`;
+    metricResonance.textContent = `${Math.round(state.energy)}/${lvl.energy}`;
     metricPhase.textContent = `${Math.round(state.stability)}%`;
     metricTime.textContent = formatTime(state.elapsed);
-    metricCombo.textContent = `Target: ${lvl.deliveries}`;
+    const crystalTxt = lvl.crystal
+      ? Math.abs(state.crystal.tilt || 0) < 0.12
+        ? "CENTER"
+        : (state.crystal.tilt || 0) < 0
+        ? "LEFT"
+        : "RIGHT"
+      : "INACTIVE";
+    metricCombo.textContent = `${state.phase}·${state.polesMode} | ${crystalTxt}`;
 
     // Mission checks
     const activeNodes = Object.values(state.poles).filter(Boolean).length;
     const freqClose = Math.abs(state.freq - lvl.targetFreq) <= 25;
-    const holdDone = state.holdTime >= 10;
+    const holdDone = state.deliveries >= lvl.deliveries;
 
     setCheck("nodes", activeNodes === 4);
     setCheck("freq", freqClose);
