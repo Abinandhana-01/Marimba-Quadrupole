@@ -643,6 +643,80 @@
     openModal();
   }
 
+  function showAllCompleteModal() {
+    const titleEl = document.getElementById("modalTitle");
+    const bodyEl = document.getElementById("modalBody");
+    const footerEl = infoModal.querySelector(".modal-footer");
+    if (titleEl) titleEl.textContent = "ALL FIVE LEVELS COMPLETED";
+    if (bodyEl) {
+      bodyEl.innerHTML = `<p>Every quadrupole chamber from <strong>L1</strong> to <strong>L5</strong> has been calibrated!</p><p>You can replay any chamber from Level Select or start over from L1.</p>`;
+    }
+    if (footerEl) {
+      footerEl.innerHTML = `
+        <button id="playAgainAllBtn" class="primary-btn" type="button">PLAY AGAIN</button>
+        <button id="lvlSelectAllBtn" class="nav-btn" type="button" style="margin-left:8px;">LEVEL SELECT</button>
+      `;
+      const playBtn = document.getElementById("playAgainAllBtn");
+      const selBtn = document.getElementById("lvlSelectAllBtn");
+      if (playBtn) {
+        playBtn.addEventListener("click", () => {
+          closeModal();
+          selectLevel(1);
+          state.running = true;
+          state.paused = false;
+          state.status = "playing";
+          state.lastTime = performance.now();
+          updateUI();
+        });
+      }
+      if (selBtn) {
+        selBtn.addEventListener("click", () => {
+          closeModal();
+          levelSelector.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+    }
+    openModal();
+  }
+
+  function showChamberCompleteModal() {
+    const lvl = getCurrentLevel();
+    const isFinal = lvl.id >= LEVELS.length;
+    const titleEl = document.getElementById("modalTitle");
+    const bodyEl = document.getElementById("modalBody");
+    const footerEl = infoModal.querySelector(".modal-footer");
+    if (titleEl) titleEl.textContent = "CHAMBER COMPLETE";
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <p><strong>Level ${lvl.id}: ${lvl.name}</strong></p>
+        <p>Focused ions delivered: <strong>${state.deliveries} / ${lvl.deliveries}</strong></p>
+      `;
+    }
+    if (footerEl) {
+      footerEl.innerHTML = isFinal
+        ? `<button id="finishBtn" class="primary-btn" type="button">FINISH</button>`
+        : `<button id="nextLevelBtn" class="primary-btn" type="button">NEXT LEVEL</button>`;
+      if (isFinal) {
+        const fBtn = document.getElementById("finishBtn");
+        if (fBtn) fBtn.addEventListener("click", () => showAllCompleteModal());
+      } else {
+        const nBtn = document.getElementById("nextLevelBtn");
+        if (nBtn) {
+          nBtn.addEventListener("click", () => {
+            closeModal();
+            selectLevel(lvl.id + 1);
+            state.running = true;
+            state.paused = false;
+            state.status = "playing";
+            state.lastTime = performance.now();
+            updateUI();
+          });
+        }
+      }
+    }
+    openModal();
+  }
+
   function showCalibrationFailedModal() {
     const titleEl = document.getElementById("modalTitle");
     const bodyEl = document.getElementById("modalBody");
@@ -915,7 +989,15 @@
           }
           if (state.deliveries >= lvl.deliveries) {
             state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(LEVELS.length, state.level + 1));
+            state.running = false;
+            state.paused = false;
+            state.status = "victory";
+            state.ions = [];
+            state.activeIons = 0;
             updateLevelSelector();
+            updateUI();
+            showChamberCompleteModal();
+            return;
           }
         }
         state.ions.splice(i, 1);
