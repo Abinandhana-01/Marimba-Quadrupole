@@ -894,6 +894,10 @@
         }
         nextGate.completed = true;
         nextGate.flashTimer = 0.45;
+        // Mark remaining gates cleared so the ion moves straight to the collector without stopping
+        for (const g of ion.gates) {
+          g.completed = true;
+        }
         ion.waitingAtGate = false;
         ion.lastPhaseVersion = state.phaseVersion;
         ion.lastPoleVersion = state.poleVersion;
@@ -901,7 +905,7 @@
         spawnFxBurst(nextGate.x, nextGate.y, lvl.colors.primary, 16);
         playFeedback("success");
         if (missionTitle) {
-          missionTitle.textContent = `Gate ${nextGate.index + 1} cleared (${nextGate.phase} · ${reqPole})!`;
+          missionTitle.textContent = `Gate cleared (${nextGate.phase} · ${reqPole}) — moving directly to ION COLLECTOR!`;
         }
       }
 
