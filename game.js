@@ -758,6 +758,7 @@
     state.energy = Math.max(0, state.energy - lvl.cost);
     state.ions.push(ion);
     state.activeIons = state.ions.length;
+    playFeedback("generate", type);
 
     if (!state.running) {
       state.running = true;
@@ -835,6 +836,7 @@
             ion.slowTimer = 1.5;
             d.flashTimer = 0.45;
             spawnFxBurst(d.x, d.y, "#f472b6", 12);
+            playFeedback("dampener");
             if (missionTitle) {
               missionTitle.textContent = "Dampener hit: ion slowed to 0.55× for 1.5s (no loss).";
             }
@@ -898,6 +900,7 @@
             state.status = "failed";
             state.ions = [];
             state.activeIons = 0;
+            playFeedback("levelFail");
             updateUI();
             showCalibrationFailedModal();
             return;
@@ -906,7 +909,7 @@
           state.deliveries += 1;
           state.score += 100 * (ion.type + 1);
           spawnFxBurst(ion.x, ion.y, lvl.colors.primary, 20);
-          playFeedback("success");
+          playFeedback("delivery");
           if (missionTitle) {
             missionTitle.textContent = `Ion delivered! (${state.deliveries}/${lvl.deliveries})`;
           }
@@ -1160,32 +1163,58 @@
     return state.running && !state.paused;
   }
 
-  function playFeedback(kind) {
+  function playTone(freq, duration = 0.14, type = "sine", volume = 0.1) {
     if (!state.soundOn) return;
-    ensureAudioContext();
-    const ac = state.audioCtx;
-    if (!ac) return;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.connect(gain);
-    gain.connect(ac.destination);
-    const now = ac.currentTime;
-    if (kind === "success") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      osc.start(now);
-      osc.stop(now + 0.25);
-    } else {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(170, now);
-      osc.frequency.linearRampToValueAtTime(110, now + 0.18);
-      gain.gain.setValueAtTime(0.1, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.start(now);
-      osc.stop(now + 0.23);
+    try {
+      ensureAudioContext();
+      const ac = state.audioCtx;
+      if (!ac || ac.state === "closed") return;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ac.currentTime);
+      gain.gain.setValueAtTime(volume, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0008, ac.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(ac.currentTime);
+      osc.stop(ac.currentTime + duration + 0.01);
+    } catch {
+      // Safely ignore unavailable or blocked audio contexts
+    }
+  }
+
+  function playFeedback(kind, extra = 0) {
+    switch (kind) {
+      case "generate":
+        playTone(650 + 90 * extra, 0.14, "triangle", 0.11);
+        break;
+      case "phaseA":
+        playTone(560, 0.09, "sine", 0.09);
+        break;
+      case "phaseB":
+        playTone(760, 0.09, "sine", 0.09);
+        break;
+      case "pole":
+        playTone(420 + 60 * extra, 0.08, "sine", 0.08);
+        break;
+      case "success":
+        playTone(900, 0.16, "triangle", 0.12);
+        break;
+      case "fail":
+        playTone(170, 0.22, "sawtooth", 0.1);
+        break;
+      case "dampener":
+        playTone(310, 0.18, "sine", 0.09);
+        break;
+      case "delivery":
+        playTone(1050, 0.24, "triangle", 0.13);
+        break;
+      case "levelFail":
+        playTone(120, 0.45, "sawtooth", 0.14);
+        break;
+      default:
+        break;
     }
   }
 
@@ -1210,6 +1239,7 @@
     state.phase = state.phase === "A" ? "B" : "A";
     state.phaseVersion += 1;
     state.phasePoleVersion += 1;
+    playFeedback(state.phase === "A" ? "phaseA" : "phaseB");
     updateUI();
     render();
   }
@@ -1221,6 +1251,7 @@
     state.polesMode = mode;
     state.poleVersion += 1;
     state.phasePoleVersion += 1;
+    playFeedback("pole", poleNumber);
     const map = { 1: "N", 2: "S", 3: "E", 4: "W" };
     const buttons = poleGrid.querySelectorAll(".pole-btn");
     buttons.forEach((b) => {
