@@ -493,14 +493,43 @@
     }
   }
 
-  function selectLevel(levelId) {
-    resetLevel(levelId);
+  function updateLevelSelector() {
     const buttons = levelSelector.querySelectorAll(".level-btn");
     buttons.forEach((btn) => {
-      const isCurrent = Number(btn.dataset.level) === levelId;
+      const id = Number(btn.dataset.level);
+      const isCurrent = id === state.level;
+      const isLocked = id > state.unlockedLevel;
+      const isReplay = !isCurrent && !isLocked;
+
       btn.classList.toggle("active", isCurrent);
+      btn.classList.toggle("replay", isReplay);
+      btn.classList.toggle("locked", isLocked);
+      btn.disabled = isLocked;
       btn.setAttribute("aria-selected", String(isCurrent));
+      btn.setAttribute("aria-disabled", String(isLocked));
+
+      let stateEl = btn.querySelector(".lvl-state");
+      if (!stateEl) {
+        stateEl = document.createElement("span");
+        stateEl.className = "lvl-state";
+        btn.appendChild(stateEl);
+      }
+      stateEl.textContent = isCurrent ? "Active" : isLocked ? "Locked" : "Replay";
     });
+  }
+
+  function applyLevelTheme(lvl) {
+    document.documentElement.style.setProperty("--cyan", lvl.colors.primary);
+    document.documentElement.style.setProperty("--cyan-bright", lvl.colors.primary);
+    document.documentElement.style.setProperty("--blue", lvl.colors.secondary);
+  }
+
+  function selectLevel(levelId) {
+    if (levelId > state.unlockedLevel) return;
+    resetLevel(levelId);
+    const lvl = getCurrentLevel();
+    applyLevelTheme(lvl);
+    updateLevelSelector();
     updateUI();
     render();
   }
@@ -764,6 +793,8 @@
   window.addEventListener("resize", resizeCanvas);
 
   initParticles(52);
+  applyLevelTheme(getCurrentLevel());
+  updateLevelSelector();
   updateUI();
   resizeCanvas();
   requestAnimationFrame(loop);
