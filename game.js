@@ -260,7 +260,16 @@
     ctx.font = "700 14px ui-monospace, monospace";
     ctx.fillText("GENERATOR", start.x, start.y - 42);
 
-    // Collector chamber
+    // Glowing Collector chamber
+    const colGlow = ctx.createRadialGradient(end.x, end.y, 12, end.x, end.y, 44);
+    colGlow.addColorStop(0, lvl.colors.secondary + "88");
+    colGlow.addColorStop(0.6, lvl.colors.primary + "22");
+    colGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = colGlow;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 44, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.beginPath();
     ctx.arc(end.x, end.y, 28, 0, Math.PI * 2);
     ctx.fillStyle = "#060e1e";
@@ -270,9 +279,9 @@
     ctx.stroke();
     ctx.fillStyle = lvl.colors.secondary;
     ctx.font = "800 13px ui-monospace, monospace";
-    ctx.fillText("COL", end.x, end.y + 0.5);
-    ctx.font = "700 14px ui-monospace, monospace";
-    ctx.fillText("COLLECTOR", end.x, end.y - 44);
+    ctx.fillText(`${state.deliveries}/${lvl.deliveries}`, end.x, end.y + 0.5);
+    ctx.font = "700 13px ui-monospace, monospace";
+    ctx.fillText("ION COLLECTOR", end.x, end.y - 44);
 
     // Smoothly traveling ion preview
     const travelT = (elapsed * (lvl.speed / 1000)) % 1;
@@ -522,12 +531,11 @@
     polarityBtn.classList.toggle("active", state.phase === "B");
     polarityBtn.textContent = `Phase ${state.phase}`;
 
-    metricScore.textContent = String(Math.floor(state.score));
+    metricScore.textContent = `${state.deliveries}/${lvl.deliveries}`;
     metricResonance.textContent = `${Math.round(state.resonance)}%`;
-    metricPhase.textContent = `${Math.round(state.phase)}%`;
+    metricPhase.textContent = `${Math.round(state.stability)}%`;
     metricTime.textContent = formatTime(state.elapsed);
-    const combo = state.resonance >= 80 ? 4 : state.resonance >= 55 ? 2 : 1;
-    metricCombo.textContent = `Combo x${combo}`;
+    metricCombo.textContent = `Target: ${lvl.deliveries}`;
 
     // Mission checks
     const activeNodes = Object.values(state.poles).filter(Boolean).length;
@@ -838,6 +846,9 @@
           state.stability = Math.max(0, state.stability - 15);
           spawnFxBurst(ion.x, ion.y, "#f87171", 16);
           playFeedback("fail");
+          if (missionTitle) {
+            missionTitle.textContent = "Incomplete ion reached collector (-15 stability).";
+          }
           if (state.stability <= 0) {
             state.running = false;
             state.paused = false;
@@ -853,6 +864,13 @@
           state.score += 100 * (ion.type + 1);
           spawnFxBurst(ion.x, ion.y, lvl.colors.primary, 20);
           playFeedback("success");
+          if (missionTitle) {
+            missionTitle.textContent = `Ion delivered! (${state.deliveries}/${lvl.deliveries})`;
+          }
+          if (state.deliveries >= lvl.deliveries) {
+            state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(LEVELS.length, state.level + 1));
+            updateLevelSelector();
+          }
         }
         state.ions.splice(i, 1);
       }
