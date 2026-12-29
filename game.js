@@ -574,6 +574,46 @@
     render();
   }
 
+  function showCalibrationFailedModal() {
+    const titleEl = document.getElementById("modalTitle");
+    const bodyEl = document.getElementById("modalBody");
+    const footerEl = infoModal.querySelector(".modal-footer");
+    if (titleEl) titleEl.textContent = "CALIBRATION FAILED";
+    if (bodyEl) {
+      bodyEl.innerHTML = `<p>Stability reached <strong>0%</strong> on <strong>Level ${state.level}: ${getCurrentLevel().name}</strong>.</p><p>Retry the level or choose another unlocked level.</p>`;
+    }
+    if (footerEl) {
+      footerEl.innerHTML = `
+        <button id="retryLevelBtn" class="primary-btn" type="button">RETRY</button>
+        <button id="levelSelectBtn" class="nav-btn" type="button" style="margin-left:8px;">LEVEL SELECT</button>
+      `;
+      const retryBtn = document.getElementById("retryLevelBtn");
+      const lvlBtn = document.getElementById("levelSelectBtn");
+      if (retryBtn) {
+        retryBtn.addEventListener("click", () => {
+          closeModal();
+          resetLevel(state.level);
+          state.running = true;
+          state.paused = false;
+          state.status = "playing";
+          state.lastTime = performance.now();
+          updateUI();
+          render();
+        });
+      }
+      if (lvlBtn) {
+        lvlBtn.addEventListener("click", () => {
+          closeModal();
+          resetLevel(state.level);
+          updateUI();
+          render();
+          levelSelector.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+    }
+    openModal();
+  }
+
   function openModal() {
     infoModal.hidden = false;
   }
@@ -757,8 +797,27 @@
       }
 
       if (ion.progress >= 1) {
-        state.deliveries += 1;
-        state.score += 100 * (ion.type + 1);
+        const hasIncomplete = ion.gates.some((g) => !g.completed);
+        if (hasIncomplete) {
+          state.stability = Math.max(0, state.stability - 15);
+          spawnFxBurst(ion.x, ion.y, "#f87171", 16);
+          playFeedback("fail");
+          if (state.stability <= 0) {
+            state.running = false;
+            state.paused = false;
+            state.status = "failed";
+            state.ions = [];
+            state.activeIons = 0;
+            updateUI();
+            showCalibrationFailedModal();
+            return;
+          }
+        } else {
+          state.deliveries += 1;
+          state.score += 100 * (ion.type + 1);
+          spawnFxBurst(ion.x, ion.y, "#34d399", 14);
+          playFeedback("success");
+        }
         state.ions.splice(i, 1);
       }
     }
