@@ -375,6 +375,24 @@
     audioCtx: null,
   };
 
+  function buildDampeners(samples, lvl) {
+    const list = [];
+    const count = lvl.dampeners || 0;
+    for (let i = 0; i < count; i++) {
+      const t = (i + 1) / (count + 1);
+      const pos = getPointAtProgress(samples, t);
+      list.push({
+        index: i,
+        x: pos.x,
+        y: pos.y,
+        radius: 17,
+        progress: t,
+        flashTimer: 0,
+      });
+    }
+    return list;
+  }
+
   function resetLevel(levelId = state.level) {
     const lvl = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
     state.level = lvl.id;
@@ -389,7 +407,7 @@
     state.spawned = 0;
     state.ions = [];
     state.activeIons = 0;
-    state.dampeners = [];
+    state.dampeners = buildDampeners(getRouteSamples(lvl.id), lvl);
     state.phase = "A";
     state.polesMode = "P1";
     state.phaseVersion = 0;
@@ -682,6 +700,7 @@
       lastPoleVersion: state.poleVersion,
       speedMultiplier: 1.0,
       slowTimer: 0,
+      hitDampeners: new Set(),
       rejected: false,
     };
 
@@ -754,6 +773,23 @@
       // Maintain up to 18 fading trail positions
       ion.trail.push({ x: ion.x, y: ion.y });
       if (ion.trail.length > 18) ion.trail.shift();
+
+      // Check fixed dampener contact (slows to 0.55x for 1.5s, pink flash, no energy/stability loss)
+      for (const d of state.dampeners) {
+        if (d.flashTimer > 0) d.flashTimer = Math.max(0, d.flashTimer - dt);
+        if (ion.hitDampeners && !ion.hitDampeners.has(d.index)) {
+          const dist = Math.hypot(ion.x - d.x, ion.y - d.y);
+          if (dist <= d.radius + ion.radius) {
+            ion.hitDampeners.add(d.index);
+            ion.slowTimer = 1.5;
+            d.flashTimer = 0.45;
+            spawnFxBurst(d.x, d.y, "#f472b6", 12);
+            if (missionTitle) {
+              missionTitle.textContent = "Dampener hit: ion slowed to 0.55× for 1.5s (no loss).";
+            }
+          }
+        }
+      }
 
       // Update gate flash timers and evaluate gate when reached
       for (const g of ion.gates) {
@@ -830,6 +866,26 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.life <= 0) state.fxParticles.splice(i, 1);
+    }
+  }
+
+  function drawDampeners() {
+    for (const d of state.dampeners) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fillStyle = d.flashTimer > 0 ? "rgba(244, 114, 182, 0.55)" : "rgba(244, 114, 182, 0.16)";
+      ctx.fill();
+      ctx.strokeStyle = d.flashTimer > 0 ? "#ffffff" : "#f472b6";
+      ctx.lineWidth = d.flashTimer > 0 ? 3 : 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f9a8d4";
+      ctx.font = "700 10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("DMP", d.x, d.y + 0.5);
+      ctx.restore();
     }
   }
 
@@ -1108,6 +1164,7 @@
     drawBackground(width, height, elapsed);
     const activeLevel = getCurrentLevel();
     drawRoute(activeLevel, elapsed);
+    drawDampeners();
     drawGates(activeLevel);
     drawIons(activeLevel);
     drawCanvasReadout(activeLevel);
@@ -1290,6 +1347,7 @@
 
   window.addEventListener("resize", resizeCanvas);
 
+  resetLevel(1);
   initParticles(52);
   applyLevelTheme(getCurrentLevel());
   updateLevelSelector();
