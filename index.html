@@ -143,36 +143,36 @@
           </div>
         </section>
 
-        <!-- Phone / Pole Controls -->
-        <section class="panel" aria-label="Phone and Pole Controls">
+        <!-- Phase / Pole Controls -->
+        <section class="panel" aria-label="Phase and Pole Controls">
           <div class="panel-head">
-            <h3>Phone / Pole Controls</h3>
-            <span class="panel-hint">Active nodes</span>
+            <h3>Phase / Pole Controls</h3>
+            <span class="panel-hint">A/B · P1–P4</span>
           </div>
 
           <div class="pole-grid" id="poleGrid">
             <button class="pole-btn active" type="button" data-pole="N" aria-pressed="true">
-              <span class="pole-id">N</span>
-              <span class="pole-label">North Pole</span>
+              <span class="pole-id">P1</span>
+              <span class="pole-label">Pole 1</span>
             </button>
             <button class="pole-btn active" type="button" data-pole="S" aria-pressed="true">
-              <span class="pole-id">S</span>
-              <span class="pole-label">South Pole</span>
+              <span class="pole-id">P2</span>
+              <span class="pole-label">Pole 2</span>
             </button>
             <button class="pole-btn active" type="button" data-pole="E" aria-pressed="true">
-              <span class="pole-id">E</span>
-              <span class="pole-label">East Phone</span>
+              <span class="pole-id">P3</span>
+              <span class="pole-label">Pole 3</span>
             </button>
             <button class="pole-btn active" type="button" data-pole="W" aria-pressed="true">
-              <span class="pole-id">W</span>
-              <span class="pole-label">West Phone</span>
+              <span class="pole-id">P4</span>
+              <span class="pole-label">Pole 4</span>
             </button>
           </div>
 
           <div class="slider-group">
             <div class="row-between">
-              <label for="polarityBtn">Polarity Mode</label>
-              <button id="polarityBtn" class="toggle-btn" type="button" aria-pressed="false">Quadrupole</button>
+              <label for="polarityBtn">Phase (A / B)</label>
+              <button id="polarityBtn" class="toggle-btn" type="button" aria-pressed="false">Phase A</button>
             </div>
           </div>
         </section>
@@ -247,7 +247,7 @@
       <div class="modal-body" id="modalBody">
         <p>
           Use the <strong>Generator</strong> to drive the acoustic bars and the
-          <strong>Phone / Pole Controls</strong> to stabilize the quadrupole field.
+          <strong>Phase / Pole Controls</strong> (Phase A/B and Pole 1–4) to stabilize the quadrupole field.
         </p>
         <ul>
           <li>Keyboard shortcuts: <code>Space</code> to Pause/Resume, <code>M</code> to mute/unmute.</li>
