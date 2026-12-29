@@ -1607,7 +1607,7 @@
   });
 
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") {
+    if (e.code === "Space" && e.target.tagName !== "INPUT") {
       e.preventDefault();
       togglePhase();
     } else if (["1", "2", "3", "4"].includes(e.key) && e.target.tagName !== "INPUT") {
