@@ -625,34 +625,65 @@
     updateUI();
   }
 
+  function getRouteMetrics(samples) {
+    const cumLen = [0];
+    for (let i = 1; i < samples.length; i++) {
+      const dx = samples[i].x - samples[i - 1].x;
+      const dy = samples[i].y - samples[i - 1].y;
+      cumLen.push(cumLen[i - 1] + Math.hypot(dx, dy));
+    }
+    return { cumLen, totalLen: cumLen[cumLen.length - 1] || 1 };
+  }
+
   function updateIons(dt) {
-    const lvl = getCurrentLevel();
+    const lvl = cfg();
     const samples = getRouteSamples(lvl.id);
     if (samples.length < 2) return;
 
-    const maxSeg = samples.length - 1;
+    const { cumLen, totalLen } = getRouteMetrics(samples);
+    const maxSeg = samples.length - 2;
+
     for (let i = state.ions.length - 1; i >= 0; i--) {
       const ion = state.ions[i];
+
+      // Remove rejected ions promptly
+      if (ion.rejected) {
+        state.ions.splice(i, 1);
+        continue;
+      }
+
       if (ion.slowTimer > 0) {
         ion.slowTimer = Math.max(0, ion.slowTimer - dt);
       }
 
       const slowFactor = ion.slowTimer > 0 ? 0.55 : 1.0;
-      const effectiveSpeed = (lvl.speed * ion.speedMultiplier * slowFactor) / 900;
-      ion.progress += effectiveSpeed * dt;
-      ion.segment = Math.min(maxSeg - 1, Math.floor(ion.progress * maxSeg));
+      const pxPerSec = lvl.speed * ion.speedMultiplier * slowFactor;
+      const nextDist = ion.progress * totalLen + pxPerSec * dt;
+      ion.progress = Math.min(1, nextDist / totalLen);
 
-      const pos = getPointAtProgress(samples, ion.progress);
-      ion.x = pos.x;
-      ion.y = pos.y;
-      ion.trail.push({ x: pos.x, y: pos.y });
+      // Advance segment smoothly based on exact arc-length distance
+      let seg = ion.segment;
+      while (seg < maxSeg && nextDist >= cumLen[seg + 1]) {
+        seg += 1;
+      }
+      ion.segment = seg;
+
+      const segStart = cumLen[seg];
+      const segLen = Math.max(0.0001, cumLen[seg + 1] - segStart);
+      const localT = Math.max(0, Math.min(1, (nextDist - segStart) / segLen));
+
+      const p0 = samples[seg];
+      const p1 = samples[seg + 1];
+      ion.x = p0.x + (p1.x - p0.x) * localT;
+      ion.y = p0.y + (p1.y - p0.y) * localT;
+
+      // Maintain up to 18 fading trail positions
+      ion.trail.push({ x: ion.x, y: ion.y });
       if (ion.trail.length > 18) ion.trail.shift();
 
       if (ion.progress >= 1) {
-        if (!ion.rejected) {
-          state.deliveries += 1;
-          state.score += 100 * (ion.type + 1);
-        }
+        state.deliveries += 1;
+        state.score += 100 * (ion.type + 1);
         state.ions.splice(i, 1);
       }
     }
@@ -661,17 +692,21 @@
 
   function drawIons(lvl) {
     for (const ion of state.ions) {
-      // Trail
-      if (ion.trail.length > 1) {
-        ctx.beginPath();
-        ctx.moveTo(ion.trail[0].x, ion.trail[0].y);
-        for (let i = 1; i < ion.trail.length; i++) {
+      // Fading trail (up to 18 points)
+      const tLen = ion.trail.length;
+      if (tLen > 1) {
+        for (let i = 1; i < tLen; i++) {
+          const alpha = i / tLen;
+          ctx.beginPath();
+          ctx.moveTo(ion.trail[i - 1].x, ion.trail[i - 1].y);
           ctx.lineTo(ion.trail[i].x, ion.trail[i].y);
+          ctx.strokeStyle = ion.rejected ? "#f87171" : lvl.colors.primary;
+          ctx.globalAlpha = alpha * 0.7;
+          ctx.lineWidth = Math.max(1.5, ion.radius * 0.55 * alpha);
+          ctx.lineCap = "round";
+          ctx.stroke();
         }
-        ctx.strokeStyle = (ion.rejected ? "#f87171" : lvl.colors.primary) + "88";
-        ctx.lineWidth = 4;
-        ctx.lineCap = "round";
-        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
 
       // Ion core & glow
