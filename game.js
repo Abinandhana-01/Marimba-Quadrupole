@@ -347,6 +347,7 @@
     dampeners: [],
     phase: "A",
     polesMode: "P1",
+    phasePoleVersion: 0,
     poles: { N: true, S: true, E: true, W: true },
     crystal: { active: false, x: 480, y: 300, vx: 0, vy: 0 },
     trim: 0,
@@ -388,6 +389,7 @@
     state.dampeners = [];
     state.phase = "A";
     state.polesMode = "P1";
+    state.phasePoleVersion = 0;
     state.poles = { N: true, S: true, E: true, W: true };
     state.crystal = {
       active: Boolean(lvl.crystal),
@@ -492,9 +494,9 @@
     genFreqVal.textContent = `${state.freq} Hz`;
     genRateVal.textContent = `${state.rate.toFixed(1)}×`;
 
-    polarityBtn.setAttribute("aria-pressed", String(state.dipoleMode));
-    polarityBtn.classList.toggle("active", state.dipoleMode);
-    polarityBtn.textContent = state.dipoleMode ? "Dipole" : "Quadrupole";
+    polarityBtn.setAttribute("aria-pressed", String(state.phase === "B"));
+    polarityBtn.classList.toggle("active", state.phase === "B");
+    polarityBtn.textContent = `Phase ${state.phase}`;
 
     metricScore.textContent = String(Math.floor(state.score));
     metricResonance.textContent = `${Math.round(state.resonance)}%`;
@@ -880,6 +882,53 @@
     ctx.globalAlpha = 1;
   }
 
+  function isGameplayActive() {
+    return state.running && !state.paused;
+  }
+
+  function togglePhase() {
+    if (!isGameplayActive()) return;
+    state.phase = state.phase === "A" ? "B" : "A";
+    state.phasePoleVersion += 1;
+    updateUI();
+    render();
+  }
+
+  function setPoleMode(poleNumber) {
+    if (!isGameplayActive()) return;
+    const mode = `P${poleNumber}`;
+    if (state.polesMode === mode) return;
+    state.polesMode = mode;
+    state.phasePoleVersion += 1;
+    const map = { 1: "N", 2: "S", 3: "E", 4: "W" };
+    const buttons = poleGrid.querySelectorAll(".pole-btn");
+    buttons.forEach((b) => {
+      const active = b.dataset.pole === map[poleNumber];
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
+    updateUI();
+    render();
+  }
+
+  function drawCanvasReadout(lvl) {
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 14, 30, 0.82)";
+    ctx.strokeStyle = lvl.colors.primary + "66";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(16, 16, 250, 38, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = lvl.colors.primary;
+    ctx.font = "700 13px ui-monospace, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`PHASE ${state.phase}  ·  ${state.polesMode}  ·  v${state.phasePoleVersion}`, 28, 35);
+    ctx.restore();
+  }
+
   function render() {
     const { width, height, elapsed, generatorOn, rate, poles, resonance } = state;
     const cx = width / 2;
@@ -892,6 +941,7 @@
     drawRoute(activeLevel, elapsed);
     drawGates(activeLevel);
     drawIons(activeLevel);
+    drawCanvasReadout(activeLevel);
 
     // Subtle concentric rings
     ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
@@ -1031,17 +1081,15 @@
   poleGrid.addEventListener("click", (e) => {
     const btn = e.target.closest(".pole-btn");
     if (!btn) return;
-    const key = btn.dataset.pole;
-    state.poles[key] = !state.poles[key];
-    btn.classList.toggle("active", state.poles[key]);
-    btn.setAttribute("aria-pressed", String(state.poles[key]));
-    updateUI();
-    render();
+    if (!isGameplayActive()) return;
+    const map = { N: 1, S: 2, E: 3, W: 4 };
+    const pNum = map[btn.dataset.pole];
+    if (pNum) setPoleMode(pNum);
   });
 
   polarityBtn.addEventListener("click", () => {
-    state.dipoleMode = !state.dipoleMode;
-    updateUI();
+    if (!isGameplayActive()) return;
+    togglePhase();
   });
 
   howToBtn.addEventListener("click", openModal);
@@ -1055,11 +1103,10 @@
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") {
       e.preventDefault();
-      if (state.running) {
-        state.paused = !state.paused;
-        state.lastTime = performance.now();
-        updateUI();
-      }
+      togglePhase();
+    } else if (["1", "2", "3", "4"].includes(e.key) && e.target.tagName !== "INPUT") {
+      e.preventDefault();
+      setPoleMode(Number(e.key));
     } else if (e.key.toLowerCase() === "g" && e.target.tagName !== "INPUT") {
       e.preventDefault();
       ensureAudioContext();
