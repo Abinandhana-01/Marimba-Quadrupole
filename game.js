@@ -94,6 +94,170 @@
     },
   ];
 
+  // Smooth ion routes per level (960x600 space), gradually increasing in complexity
+  const ROUTES = {
+    1: [
+      { x: 90, y: 300 },
+      { x: 320, y: 265 },
+      { x: 640, y: 335 },
+      { x: 870, y: 300 },
+    ],
+    2: [
+      { x: 90, y: 360 },
+      { x: 250, y: 170 },
+      { x: 480, y: 420 },
+      { x: 710, y: 190 },
+      { x: 870, y: 300 },
+    ],
+    3: [
+      { x: 90, y: 200 },
+      { x: 230, y: 440 },
+      { x: 400, y: 150 },
+      { x: 560, y: 450 },
+      { x: 720, y: 170 },
+      { x: 870, y: 340 },
+    ],
+    4: [
+      { x: 85, y: 420 },
+      { x: 200, y: 140 },
+      { x: 350, y: 430 },
+      { x: 480, y: 240 },
+      { x: 610, y: 460 },
+      { x: 745, y: 145 },
+      { x: 875, y: 290 },
+    ],
+    5: [
+      { x: 85, y: 300 },
+      { x: 185, y: 120 },
+      { x: 315, y: 470 },
+      { x: 445, y: 130 },
+      { x: 560, y: 460 },
+      { x: 675, y: 145 },
+      { x: 775, y: 430 },
+      { x: 875, y: 260 },
+    ],
+  };
+
+  function sampleCatmullRom(points, segmentsPerSpan = 28) {
+    const out = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[Math.min(points.length - 1, i + 2)];
+      for (let s = 0; s < segmentsPerSpan; s++) {
+        const t = s / segmentsPerSpan;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const x =
+          0.5 *
+          (2 * p1.x +
+            (-p0.x + p2.x) * t +
+            (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+            (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+        const y =
+          0.5 *
+          (2 * p1.y +
+            (-p0.y + p2.y) * t +
+            (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+            (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+        out.push({ x, y });
+      }
+    }
+    out.push(points[points.length - 1]);
+    return out;
+  }
+
+  function getRouteSamples(levelId) {
+    const pts = ROUTES[levelId] || ROUTES[1];
+    return sampleCatmullRom(pts, 28);
+  }
+
+  function getPointAtProgress(samples, t) {
+    const clamped = Math.max(0, Math.min(1, t));
+    const idx = clamped * (samples.length - 1);
+    const i0 = Math.floor(idx);
+    const i1 = Math.min(samples.length - 1, i0 + 1);
+    const frac = idx - i0;
+    return {
+      x: samples[i0].x + (samples[i1].x - samples[i0].x) * frac,
+      y: samples[i0].y + (samples[i1].y - samples[i0].y) * frac,
+    };
+  }
+
+  function drawRoute(lvl, elapsed) {
+    const samples = getRouteSamples(lvl.id);
+    if (samples.length < 2) return;
+
+    // Outer glow trail
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.beginPath();
+    ctx.moveTo(samples[0].x, samples[0].y);
+    for (let i = 1; i < samples.length; i++) {
+      ctx.lineTo(samples[i].x, samples[i].y);
+    }
+    ctx.strokeStyle = lvl.colors.primary + "33";
+    ctx.lineWidth = 18;
+    ctx.stroke();
+
+    // Inner track
+    ctx.strokeStyle = lvl.colors.secondary + "88";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Animated dashed energy stream
+    ctx.setLineDash([12, 18]);
+    ctx.lineDashOffset = -elapsed * (lvl.speed * 0.45);
+    ctx.strokeStyle = lvl.colors.primary;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Start & Exit pads
+    const start = samples[0];
+    const end = samples[samples.length - 1];
+
+    ctx.beginPath();
+    ctx.arc(start.x, start.y, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "#081224";
+    ctx.fill();
+    ctx.strokeStyle = lvl.colors.primary;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = lvl.colors.primary;
+    ctx.font = "700 10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("IN", start.x, start.y + 0.5);
+
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 19, 0, Math.PI * 2);
+    ctx.fillStyle = "#081224";
+    ctx.fill();
+    ctx.strokeStyle = lvl.colors.secondary;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = lvl.colors.secondary;
+    ctx.fillText("EXIT", end.x, end.y + 0.5);
+
+    // Smoothly traveling ion preview
+    const travelT = (elapsed * (lvl.speed / 1000)) % 1;
+    const ion = getPointAtProgress(samples, travelT);
+    const ionGlow = ctx.createRadialGradient(ion.x, ion.y, 2, ion.x, ion.y, 18);
+    ionGlow.addColorStop(0, "#ffffff");
+    ionGlow.addColorStop(0.35, lvl.colors.primary);
+    ionGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = ionGlow;
+    ctx.beginPath();
+    ctx.arc(ion.x, ion.y, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   // DOM References
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
@@ -380,6 +544,7 @@
 
     ctx.clearRect(0, 0, width, height);
     drawBackground(width, height, elapsed);
+    drawRoute(getCurrentLevel(), elapsed);
 
     // Subtle concentric rings
     ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
