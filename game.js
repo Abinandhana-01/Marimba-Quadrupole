@@ -189,70 +189,101 @@
     const samples = getRouteSamples(lvl.id);
     if (samples.length < 2) return;
 
-    // Outer glow trail
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    ctx.beginPath();
-    ctx.moveTo(samples[0].x, samples[0].y);
-    for (let i = 1; i < samples.length; i++) {
-      ctx.lineTo(samples[i].x, samples[i].y);
-    }
-    ctx.strokeStyle = lvl.colors.primary + "33";
-    ctx.lineWidth = 18;
+    const tracePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(samples[0].x, samples[0].y);
+      for (let i = 1; i < samples.length; i++) {
+        ctx.lineTo(samples[i].x, samples[i].y);
+      }
+    };
+
+    // Dark winding outer tube casing
+    tracePath();
+    ctx.strokeStyle = "rgba(2, 6, 16, 0.92)";
+    ctx.lineWidth = 34;
     ctx.stroke();
 
-    // Inner track
-    ctx.strokeStyle = lvl.colors.secondary + "88";
+    // Tube metallic rim
+    tracePath();
+    ctx.strokeStyle = lvl.colors.secondary + "55";
+    ctx.lineWidth = 28;
+    ctx.stroke();
+
+    // Dark inner bore
+    tracePath();
+    ctx.strokeStyle = "#040914";
+    ctx.lineWidth = 22;
+    ctx.stroke();
+
+    // Glowing route aura
+    tracePath();
+    ctx.strokeStyle = lvl.colors.primary + "33";
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    // Glowing inner guide rail
+    tracePath();
+    ctx.strokeStyle = lvl.colors.secondary + "aa";
     ctx.lineWidth = 4;
     ctx.stroke();
 
     // Animated dashed energy stream
-    ctx.setLineDash([12, 18]);
+    tracePath();
+    ctx.setLineDash([14, 18]);
     ctx.lineDashOffset = -elapsed * (lvl.speed * 0.45);
     ctx.strokeStyle = lvl.colors.primary;
     ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Start & Exit pads
+    // Generator & Collector chambers
     const start = samples[0];
     const end = samples[samples.length - 1];
 
+    // Generator chamber
     ctx.beginPath();
-    ctx.arc(start.x, start.y, 16, 0, Math.PI * 2);
-    ctx.fillStyle = "#081224";
+    ctx.arc(start.x, start.y, 26, 0, Math.PI * 2);
+    ctx.fillStyle = "#060e1e";
     ctx.fill();
     ctx.strokeStyle = lvl.colors.primary;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
     ctx.fillStyle = lvl.colors.primary;
-    ctx.font = "700 10px ui-monospace, monospace";
+    ctx.font = "800 13px ui-monospace, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("IN", start.x, start.y + 0.5);
+    ctx.fillText("GEN", start.x, start.y + 0.5);
+    ctx.font = "700 14px ui-monospace, monospace";
+    ctx.fillText("GENERATOR", start.x, start.y - 42);
 
+    // Collector chamber
     ctx.beginPath();
-    ctx.arc(end.x, end.y, 19, 0, Math.PI * 2);
-    ctx.fillStyle = "#081224";
+    ctx.arc(end.x, end.y, 28, 0, Math.PI * 2);
+    ctx.fillStyle = "#060e1e";
     ctx.fill();
     ctx.strokeStyle = lvl.colors.secondary;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
     ctx.fillStyle = lvl.colors.secondary;
-    ctx.fillText("EXIT", end.x, end.y + 0.5);
+    ctx.font = "800 13px ui-monospace, monospace";
+    ctx.fillText("COL", end.x, end.y + 0.5);
+    ctx.font = "700 14px ui-monospace, monospace";
+    ctx.fillText("COLLECTOR", end.x, end.y - 44);
 
     // Smoothly traveling ion preview
     const travelT = (elapsed * (lvl.speed / 1000)) % 1;
     const ion = getPointAtProgress(samples, travelT);
-    const ionGlow = ctx.createRadialGradient(ion.x, ion.y, 2, ion.x, ion.y, 18);
+    const ionGlow = ctx.createRadialGradient(ion.x, ion.y, 2, ion.x, ion.y, 20);
     ionGlow.addColorStop(0, "#ffffff");
     ionGlow.addColorStop(0.35, lvl.colors.primary);
     ionGlow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = ionGlow;
     ctx.beginPath();
-    ctx.arc(ion.x, ion.y, 18, 0, Math.PI * 2);
+    ctx.arc(ion.x, ion.y, 20, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -573,12 +604,12 @@
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle minor & major lab grid
+    // Subtle minor & major lab grid tinted with level primary color
     const minor = 30;
     const major = 120;
     ctx.lineWidth = 1;
 
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.055)";
+    ctx.strokeStyle = lvl.colors.primary + "12";
     ctx.beginPath();
     for (let x = minor; x < w; x += minor) {
       ctx.moveTo(x, 0);
@@ -590,7 +621,7 @@
     }
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+    ctx.strokeStyle = lvl.colors.primary + "24";
     ctx.beginPath();
     for (let x = major; x < w; x += major) {
       ctx.moveTo(x, 0);
@@ -602,14 +633,16 @@
     }
     ctx.stroke();
 
-    // Floating background particles
+    // Floating background particles tinted with level primary color
     for (const p of state.particles) {
       const twinkle = 0.7 + 0.3 * Math.sin(elapsed * 2.2 + p.phase);
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(103, 232, 249, ${p.alpha * twinkle})`;
+      ctx.globalAlpha = p.alpha * twinkle;
+      ctx.fillStyle = lvl.colors.primary;
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
   }
 
   function render() {
