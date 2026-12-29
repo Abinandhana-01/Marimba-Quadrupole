@@ -300,15 +300,32 @@
   const closeModalBtn = document.getElementById("closeModalBtn");
   const modalActionBtn = document.getElementById("modalActionBtn");
 
-  // Application State
+  // Application State (starts at L1, menu, phase A, P1, zero deliveries)
   const state = {
+    level: 1,
+    unlockedLevel: 1,
+    status: "menu", // "menu" | "playing" | "paused" | "victory" | "failed"
+    time: 0,
+    energy: LEVELS[0].energy,
+    stability: 100,
+    deliveries: 0,
+    spawned: 0,
+    ions: [],
+    activeIons: 0,
+    dampeners: [],
+    phase: "A",
+    polesMode: "P1",
+    poles: { N: true, S: true, E: true, W: true },
+    crystal: { active: false, x: 480, y: 300, vx: 0, vy: 0 },
+    trim: 0,
+    sound: true,
+
+    // Runtime & UI helpers
     running: false,
     paused: false,
     soundOn: true,
-    level: 1,
     score: 0,
     resonance: 0,
-    phase: 100,
     elapsed: 0,
     holdTime: 0,
     lastTime: 0,
@@ -318,10 +335,41 @@
     freq: 220,
     rate: 1.0,
     dipoleMode: false,
-    poles: { N: true, S: true, E: true, W: true },
     particles: [],
     audioCtx: null,
   };
+
+  function resetLevel(levelId = state.level) {
+    const lvl = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
+    state.level = lvl.id;
+    state.status = "menu";
+    state.running = false;
+    state.paused = false;
+    state.time = 0;
+    state.elapsed = 0;
+    state.energy = lvl.energy;
+    state.stability = 100;
+    state.deliveries = 0;
+    state.spawned = 0;
+    state.ions = [];
+    state.activeIons = 0;
+    state.dampeners = [];
+    state.phase = "A";
+    state.polesMode = "P1";
+    state.poles = { N: true, S: true, E: true, W: true };
+    state.crystal = {
+      active: Boolean(lvl.crystal),
+      x: 480,
+      y: 300,
+      vx: 0,
+      vy: 0,
+    };
+    state.trim = 0;
+    state.score = 0;
+    state.resonance = 0;
+    state.holdTime = 0;
+    // Note: state.unlockedLevel is intentionally preserved across level resets
+  }
 
   function initParticles(count = 48) {
     state.particles = Array.from({ length: count }, () => ({
@@ -446,8 +494,7 @@
   }
 
   function selectLevel(levelId) {
-    state.level = levelId;
-    state.holdTime = 0;
+    resetLevel(levelId);
     const buttons = levelSelector.querySelectorAll(".level-btn");
     buttons.forEach((btn) => {
       const isCurrent = Number(btn.dataset.level) === levelId;
@@ -647,13 +694,7 @@
   });
 
   resetBtn.addEventListener("click", () => {
-    state.running = false;
-    state.paused = false;
-    state.score = 0;
-    state.resonance = 0;
-    state.phase = 100;
-    state.elapsed = 0;
-    state.holdTime = 0;
+    resetLevel(state.level);
     updateUI();
     render();
   });
